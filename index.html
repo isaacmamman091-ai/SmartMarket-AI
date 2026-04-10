@@ -1,0 +1,205 @@
+smart-market-ai/
+ ├── backend/
+ │   ├── models/
+ │   │   ├── User.js
+ │   │   ├── Product.js
+ │   │   ├── Order.js
+ │   │   ├── Vendor.js
+ │   │   └── Analytics.js
+ │   │
+ │   ├── routes/
+ │   │   ├── auth.js
+ │   │   ├── product.js
+ │   │   ├── vendor.js
+ │   │   ├── order.js
+ │   │   ├── payment.js
+ │   │   ├── ai.js
+ │   │   └── analytics.js
+ │   │
+ │   ├── middleware/
+ │   ├── ai/
+ │   ├── utils/
+ │   └── server.js
+ │
+ ├── frontend/
+ │   ├── src/
+ │   │   ├── pages/
+ │   │   │   ├── Home.jsx
+ │   │   │   ├── Product.jsx
+ │   │   │   ├── Checkout.jsx
+ │   │   │   ├── Login.jsx
+ │   │   │   ├── VendorDashboard.jsx
+ │   │   │   └── AdminDashboard.jsx
+ │   │   ├── components/
+ │   │   └── api.js
+ │
+ └── README.md
+ import mongoose from "mongoose";
+
+const vendorSchema = new mongoose.Schema({
+  name: String,
+  email: String,
+  password: String,
+  storeName: String,
+  balance: { type: Number, default: 0 }
+});
+
+export default mongoose.model("Vendor", vendorSchem
+la);import mongoose from "mongoose";
+
+const productSchema = new mongoose.Schema({
+  name: String,
+  price: Number,
+  image: String,
+  description: String,
+  vendorId: String,
+  sales: { type: Number, default: 0 }
+});
+
+export default mongoose.model("Product", productSchem
+a);
+import express from "express";
+import Product from "../models/Product.js";
+import { auth } from "../middleware/auth.js";
+
+const router = express.Router();
+
+// Vendor adds product
+router.post("/product", auth, async (req, res) => {
+  const product = await Product.create({
+    ...req.body,
+    vendorId: req.user.id
+  });
+
+  res.json(product);
+});
+
+// Vendor sees own products
+router.get("/products", auth, async (req, res) => {
+  const products = await Product.find({ vendorId: req.user.id });
+  res.json(products);
+});
+
+export default router;
+import mongoose from "mongoose";
+
+const schema = new mongoose.Schema({
+  productId: String,
+  views: Number,
+  clicks: Number,
+  purchases: Number
+});
+
+export default mongoose.model("Analytics", schema);
+import express from "express";
+import Analytics from "../models/Analytics.js";
+
+const router = express.Router();
+
+router.get("/:vendorId", async (req, res) => {
+  const data = await Analytics.find({ vendorId: req.params.vendorId });
+  res.json(data);
+});
+
+export default router;
+import Product from "../models/Product.js";
+
+export const recommend = async (userHistory = []) => {
+  const products = await Product.find();
+
+  return products
+    .map(p => {
+      let score = 0;
+
+      if (userHistory.includes(p._id)) score -= 10;
+      if (p.sales > 50) score += 5;
+      if (p.price < 10000) score += 2;
+
+      return { ...p._doc, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6);
+};
+      import express from "express";
+import axios from "axios";
+
+const router = express.Router();
+
+router.post("/paystack", async (req, res) => {
+  const { email, amount } = req.body;
+
+  const response = await axios.post(
+    "https://api.paystack.co/transaction/initialize",
+    {
+      email,
+      amount: amount * 100,
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.PAYSTACK_SECRET}`,
+      },
+    }
+  );
+
+  res.json(response.data);
+});
+
+export default router;
+        import mongoose from "mongoose";
+
+const orderSchema = new mongoose.Schema({
+  userId: String,
+  vendorId: String,
+  items: Array,
+  amount: Number,
+  status: {
+    type: String,
+    default: "processing"
+  }
+});
+
+export default mongoose.model("Order", orderSchema);
+        import { useEffect, useState } from "react";
+import api from "../api";
+
+export default function Home() {
+  const [products, setProducts] = useState([]);
+
+  useEffect(() => {
+    api.get("/products").then(res => setProducts(res.data));
+  }, []);
+
+  return (
+    <div className="p-6 bg-gray-50 min-h-screen">
+      <h1 className="text-4xl font-bold">Smart Market AI</h1>
+
+      <div className="grid md:grid-cols-4 gap-4 mt-6">
+        {products.map(p => (
+          <div key={p._id} className="bg-white p-4 rounded shadow">
+            <img src={p.image} className="h-40 w-full object-cover" />
+            <h2 className="font-bold">{p.name}</h2>
+            <p>₦{p.price}</p>
+
+            <button className="bg-blue-600 text-white px-3 py-1 mt-2 rounded">
+              Buy
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+        name: Deploy
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v3
+      - run: npm install
+        
